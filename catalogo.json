@@ -28,8 +28,13 @@
       "resumo": "Uma releitura do A Game of Thrones para o CK2.",
       "jogo": "ck2",
       "brasao": "coroa",
-      "disponivel": false,
-      "repo": "jesusfreaky/agot-enhancement"
+      "disponivel": true,
+      "repo": "jesusfreaky/agot-enhancement",
+      "ramo": "main",
+      "pasta_no_repo": "mod/AGOT Enhancement",
+      "descritor": "mod/AGOT Enhancement.mod",
+      "novidades": "CHANGELOG.md",
+      "pacote_mb": 360
     }
   ]
 }
