@@ -1,0 +1,140 @@
+use std::{
+    collections::BTreeMap,
+    fs,
+    io::Read,
+    path::{Path, PathBuf},
+};
+
+use serde::{Deserialize, Serialize};
+use sha1::{Digest, Sha1};
+
+use crate::Res;
+
+/// Mesmo nome e formato do antigo AtualizarMod.exe, para um reconhecer o outro.
+pub const MANIFESTO: &str = ".atualizador_manifesto.json";
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Manifesto {
+    pub commit: String,
+    /// Caminho dentro da pasta do mod -> hash do git.
+    pub arquivos: BTreeMap<String, String>,
+}
+
+impl Manifesto {
+    pub fn ler(pasta: &Path) -> Option<Self> {
+        serde_json::from_slice(&fs::read(pasta.join(MANIFESTO)).ok()?).ok()
+    }
+    pub fn gravar(&self, pasta: &Path) -> Res<()> {
+        let dados = serde_json::to_vec(self).map_err(|e| e.to_string())?;
+        fs::write(pasta.join(MANIFESTO), dados).map_err(|e| erro_disco(&pasta.join(MANIFESTO), e))
+    }
+}
+
+/// Aceita só caminhos relativos comuns, que não saem da pasta de destino.
+pub fn caminho_seguro(rel: &str) -> bool {
+    !rel.is_empty()
+        && !rel.contains(['\\', ':', '\0'])
+        && rel.split('/').all(|p| !p.is_empty() && p != "." && p != "..")
+}
+
+pub fn juntar(base: &Path, rel: &str) -> PathBuf {
+    rel.split('/').fold(base.to_path_buf(), |p, parte| p.join(parte))
+}
+
+pub fn sha_dados(dados: &[u8]) -> String {
+    let mut h = Sha1::new();
+    h.update(format!("blob {}\0", dados.len()));
+    h.update(dados);
+    format!("{:x}", h.finalize())
+}
+
+/// SHA-1 no formato do git, o mesmo que o GitHub informa para cada arquivo.
+pub fn sha_blob(caminho: &Path) -> std::io::Result<String> {
+    let mut f = fs::File::open(caminho)?;
+    let mut h = Sha1::new();
+    h.update(format!("blob {}\0", f.metadata()?.len()));
+    let mut buf = vec![0; 1 << 18];
+    loop {
+        let n = f.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        h.update(&buf[..n]);
+    }
+    Ok(format!("{:x}", h.finalize()))
+}
+
+pub fn listar(pasta: &Path) -> Res<Vec<String>> {
+    fn andar(base: &Path, rel: &str, saida: &mut Vec<String>) -> std::io::Result<()> {
+        for e in fs::read_dir(juntar_opcional(base, rel))? {
+            let e = e?;
+            let nome = e.file_name().to_string_lossy().into_owned();
+            let novo = if rel.is_empty() { nome } else { format!("{rel}/{nome}") };
+            if e.file_type()?.is_dir() {
+                andar(base, &novo, saida)?;
+            } else {
+                saida.push(novo);
+            }
+        }
+        Ok(())
+    }
+    fn juntar_opcional(base: &Path, rel: &str) -> PathBuf {
+        if rel.is_empty() { base.to_path_buf() } else { juntar(base, rel) }
+    }
+    let mut saida = Vec::new();
+    andar(pasta, "", &mut saida).map_err(|e| erro_disco(pasta, e))?;
+    Ok(saida)
+}
+
+/// Move um arquivo, criando a pasta de destino e trocando o que já estiver lá.
+pub fn mover(de: &Path, para: &Path) -> Res<()> {
+    if let Some(pai) = para.parent() {
+        fs::create_dir_all(pai).map_err(|e| erro_disco(pai, e))?;
+    }
+    fs::rename(de, para).map_err(|e| erro_disco(para, e))
+}
+
+pub fn apagar_pastas_vazias(pasta: &Path) {
+    if let Ok(itens) = fs::read_dir(pasta) {
+        for e in itens.flatten() {
+            if e.file_type().is_ok_and(|t| t.is_dir()) {
+                apagar_pastas_vazias(&e.path());
+                let _ = fs::remove_dir(e.path()); // só funciona se estiver vazia
+            }
+        }
+    }
+}
+
+pub fn erro_disco(caminho: &Path, e: std::io::Error) -> String {
+    let motivo = match e.kind() {
+        std::io::ErrorKind::PermissionDenied => {
+            "o arquivo está em uso ou protegido. Feche o jogo e tente de novo".to_string()
+        }
+        std::io::ErrorKind::StorageFull => "o disco está cheio".to_string(),
+        // 32 no Windows: outro programa está usando o arquivo.
+        _ if cfg!(windows) && e.raw_os_error() == Some(32) => {
+            "outro programa está usando o arquivo. Feche o jogo e tente de novo".to_string()
+        }
+        _ => e.to_string(),
+    };
+    format!("Não consegui mexer em {}: {motivo}.", caminho.display())
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn hash_igual_ao_do_git() {
+        // printf 'ola\n' | git hash-object --stdin
+        assert_eq!(sha_dados(b""), "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391");
+    }
+
+    #[test]
+    fn caminhos_perigosos() {
+        for ruim in ["", "..", "a/../b", "/etc", "C:/x", "a\\b", "a//b", "./a"] {
+            assert!(!caminho_seguro(ruim), "{ruim}");
+        }
+        assert!(caminho_seguro("common/traits/00_traits.txt"));
+    }
+}

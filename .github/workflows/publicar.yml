@@ -1,0 +1,44 @@
+name: Publicar
+
+# Testa a cada push. Quando a versão do Cargo.toml muda no main, gera o instalador
+# do Windows e publica a release, e o app dos jogadores passa a oferecer a versão nova.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["catalogo.json", "**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: publicar
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --workspace --locked
+      - id: v
+        run: |
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          echo "versao=$v" >> "$GITHUB_OUTPUT"
+          gh release view "v$v" >/dev/null 2>&1 && echo "nova=nao" >> "$GITHUB_OUTPUT" || echo "nova=sim" >> "$GITHUB_OUTPUT"
+      - if: steps.v.outputs.nova == 'sim'
+        run: npx -y @tauri-apps/cli@2.13.1 build
+      - if: steps.v.outputs.nova == 'sim'
+        env:
+          VERSAO: ${{ steps.v.outputs.versao }}
+        run: |
+          mkdir saida
+          cp target/release/bundle/nsis/*-setup.exe saida/Covil-instalador.exe
+          sha=$(sha256sum saida/Covil-instalador.exe | cut -c1-64)
+          printf '{"versao":"%s","sha256":"%s"}\n' "$VERSAO" "$sha" > saida/versao.json
+          gh release create "v$VERSAO" saida/* --target "$GITHUB_SHA" --title "Covil das Cobras $VERSAO" \
+            --notes "Baixe o Covil-instalador.exe e abra. Se o Windows avisar que não conhece o programa, clique em Mais informações e em Executar assim mesmo."

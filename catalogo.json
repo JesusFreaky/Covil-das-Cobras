@@ -1,0 +1,35 @@
+{
+  "jogos": {
+    "ck2": {
+      "nome": "Crusader Kings II",
+      "pasta": "Crusader Kings II",
+      "processos": ["CK2game.exe"],
+      "steam": 203770
+    }
+  },
+  "mods": [
+    {
+      "id": "mythological",
+      "nome": "Mythological Enhancement",
+      "resumo": "Fantasia medieval sobre o CleanSlate: monstros, magia, linhagens e ordens de caçadores.",
+      "jogo": "ck2",
+      "brasao": "lua",
+      "disponivel": true,
+      "repo": "jesusfreaky/mythologicalenhancementck2",
+      "ramo": "main",
+      "pasta_no_repo": "mod/Mythological Enhancement - CleanSlate",
+      "descritor": "mod/Mythological Enhancement - CleanSlate.mod",
+      "novidades": "CHANGELOG.md",
+      "pacote_mb": 200
+    },
+    {
+      "id": "agot",
+      "nome": "AGOT Enhancement",
+      "resumo": "Uma releitura do A Game of Thrones para o CK2.",
+      "jogo": "ck2",
+      "brasao": "coroa",
+      "disponivel": false,
+      "repo": "jesusfreaky/agot-enhancement"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "A interface só chama os comandos do próprio Covil e escuta os avisos dele.",
+  "windows": ["main"],
+  "permissions": ["core:event:default"]
+}

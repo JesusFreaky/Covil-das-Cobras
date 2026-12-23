@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Covil das Cobras</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<nav>
+  <h1><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#cobra"/></svg><span>Covil das Cobras</span></h1>
+  <h2>Mods</h2>
+  <ul id="lista"></ul>
+  <button id="app-novo" class="aviso" hidden></button>
+  <div class="rodape">
+    <button id="abrir-cores"><i class="gota"></i>Cores</button>
+    <button id="abrir-ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>Ajustes</button>
+  </div>
+</nav>
+
+<main>
+  <header id="capa">
+    <svg id="escamas" aria-hidden="true"></svg>
+    <svg id="brasao" viewBox="0 0 64 64" aria-hidden="true"><use/></svg>
+    <div>
+      <p id="jogo"></p>
+      <h2 id="nome"></h2>
+      <p id="resumo"></p>
+    </div>
+  </header>
+
+  <section id="acao">
+    <button id="principal" class="forte"></button>
+    <div id="texto" aria-live="polite">
+      <strong id="titulo"></strong>
+      <span id="detalhe"></span>
+      <div id="barra" role="progressbar" aria-label="Andamento" hidden><i></i></div>
+    </div>
+    <button id="secundario" hidden></button>
+    <details id="mais" hidden>
+      <summary aria-label="Mais opções"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></summary>
+      <div>
+        <button id="conferir">Conferir arquivos</button>
+        <button id="abrir-pasta">Abrir a pasta do mod</button>
+        <button id="remover">Remover o mod</button>
+      </div>
+    </details>
+  </section>
+
+  <section id="versao" hidden>
+    <span>Sua versão</span>
+    <code id="codigo"></code>
+    <button id="copiar">Copiar</button>
+    <span class="nota">No multiplayer, todos precisam ter este mesmo código.</span>
+  </section>
+
+  <section id="novidades" hidden>
+    <h3>Novidades</h3>
+    <div id="lista-novidades"></div>
+  </section>
+</main>
+
+<dialog id="cores" aria-labelledby="t-cores">
+  <h3 id="t-cores">Cores</h3>
+  <div id="amostras"></div>
+  <label for="matiz">Cor</label>
+  <input id="matiz" type="range" min="0" max="360">
+  <label for="intensidade">Intensidade</label>
+  <input id="intensidade" type="range" min="0" max="1" step="0.01">
+  <fieldset>
+    <legend>Fundo</legend>
+    <label><input type="radio" name="modo" value="claro">Claro</label>
+    <label><input type="radio" name="modo" value="escuro">Escuro</label>
+    <label><input type="radio" name="modo" value="sistema">Igual ao Windows</label>
+  </fieldset>
+  <form method="dialog"><button class="forte">Pronto</button></form>
+</dialog>
+
+<dialog id="ajustes" aria-labelledby="t-ajustes">
+  <h3 id="t-ajustes">Ajustes</h3>
+  <div id="pastas"></div>
+  <label class="chave"><input id="automatico" type="checkbox"><span><b>Atualizar ao abrir o Covil</b>Baixa sozinho as versões novas dos mods que você já tem.</span></label>
+  <p id="sobre"></p>
+  <form method="dialog"><button class="forte">Pronto</button></form>
+</dialog>
+
+<dialog id="confirmar" aria-labelledby="t-confirmar">
+  <h3 id="t-confirmar"></h3>
+  <p id="p-confirmar"></p>
+  <form method="dialog"><button value="nao">Voltar</button><button value="sim" class="forte">Remover</button></form>
+</dialog>
+
+<div id="recado" role="status" hidden></div>
+
+<svg hidden>
+  <symbol id="cobra" viewBox="0 0 64 64"><path fill="currentColor" d="M32 3c13 0 23 8 23 19 0 12-12 15-13 25H22C21 37 9 34 9 22 9 11 19 3 32 3z"/><rect x="14" y="43" width="36" height="8" rx="4" fill="currentColor"/><path fill="currentColor" d="M11.500 53H56c2.500 0 3.500 1.800 2.300 3.600C56.500 59.500 53 61 49 61H11.500a4 4 0 010-8z"/><g fill="none" stroke="var(--furo,#fff)" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="2.200" d="M32 7.500c5.500 0 9 3.500 9 8.500 0 5.500-4.500 11-9 11s-9-5.500-9-11c0-5 3.500-8.500 9-8.500zM25 32h14M26.500 37h11M27.500 42h9"/></g><path fill="var(--furo,#fff)" d="M26 14.500l4.500 2.700c-1.800 1.700-4.300.6-4.500-2.700zM38 14.500l-4.500 2.700c1.800 1.700 4.300.6 4.500-2.700z"/></symbol>
+  <symbol id="lua" viewBox="0 0 64 64"><path fill="currentColor" fill-rule="evenodd" d="M41 8a25 25 0 1013 36A22 22 0 0141 8z"/><path fill="currentColor" d="M47 15l2.600 7.400L57 25l-7.400 2.600L47 35l-2.600-7.400L37 25l7.400-2.600zM57 8l1.300 3.700L62 13l-3.700 1.300L57 18l-1.300-3.700L52 13l3.700-1.300z"/></symbol>
+  <symbol id="coroa" viewBox="0 0 64 64"><path fill="currentColor" d="M8 20l11 12L32 10l13 22 11-12-5 28H13z"/><rect x="13" y="51" width="38" height="5" rx="1.500" fill="currentColor"/><circle cx="8" cy="17" r="3.500" fill="currentColor"/><circle cx="32" cy="7.500" r="3.500" fill="currentColor"/><circle cx="56" cy="17" r="3.500" fill="currentColor"/></symbol>
+</svg>
+<script type="module" src="app.js"></script>
+</body>
+</html>
