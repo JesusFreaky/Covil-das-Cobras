@@ -1,17 +1,25 @@
 use std::{
     collections::BTreeMap,
     fs,
-    io::{Read, Write},
+    io::{Read, Seek, SeekFrom, Write},
     path::Path,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Mutex,
+    },
     thread::sleep,
     time::Duration,
 };
 
-use reqwest::{blocking::Client, StatusCode};
+use reqwest::{
+    blocking::Client,
+    header::{CONTENT_RANGE, RANGE},
+    StatusCode,
+};
 use sha2::{Digest, Sha256};
 
 use crate::{
-    disco::{caminho_seguro, erro_disco},
+    disco::{caminho_seguro, erro_disco, Publicado},
     Mod, Res, CANCELADO,
 };
 
@@ -115,13 +123,15 @@ fn achar_ref(texto: &str, alvo: &str) -> Option<String> {
 }
 
 /// Hash de cada arquivo do mod naquela versão. Gasta uma consulta da API.
-pub fn arvore(c: &Client, m: &Mod, commit: &str) -> Res<BTreeMap<String, String>> {
+pub fn arvore(c: &Client, m: &Mod, commit: &str) -> Res<BTreeMap<String, Publicado>> {
     #[derive(serde::Deserialize)]
     struct Item {
         path: String,
         #[serde(rename = "type")]
         tipo: String,
         sha: String,
+        #[serde(default)]
+        size: u64,
     }
     #[derive(serde::Deserialize)]
     struct Arvore {
@@ -144,13 +154,103 @@ pub fn arvore(c: &Client, m: &Mod, commit: &str) -> Res<BTreeMap<String, String>
             if !caminho_seguro(rel) {
                 return Err(format!("Nome de arquivo inválido no repositório: {rel}"));
             }
-            saida.insert(rel.to_string(), i.sha);
+            saida.insert(rel.to_string(), Publicado { sha: i.sha, bytes: i.size });
         }
     }
     if saida.is_empty() {
         return Err(format!("A pasta do mod não existe em {}.", m.repo));
     }
     Ok(saida)
+}
+
+/// Onde o workflow "Pacotes" deste repositório publica cada versão compactada.
+const PACOTES: &str = "https://github.com/jesusfreaky/covil-das-cobras/releases/download/pacotes";
+
+/// Tamanho de cada pedaço e quantos baixam ao mesmo tempo. Uma conexão só costuma
+/// ficar bem abaixo do que a internet da pessoa aguenta.
+const PEDACO: u64 = 4 << 20;
+const CONEXOES: u64 = 8;
+
+/// Baixa o pacote compactado da versão, feito pelo workflow "Pacotes"
+/// depois de cada publicação. Devolve false se ele não existe (ainda não ficou pronto, por exemplo).
+pub fn pacote_rapido(
+    c: &Client,
+    m: &Mod,
+    commit: &str,
+    destino: &Path,
+    andou: &(dyn Fn(u64, u64) + Sync),
+    parar: &(dyn Fn() -> bool + Sync),
+) -> Res<bool> {
+    let url = format!("{PACOTES}/{}-{commit}.tar.zst", m.id);
+    let pedir = |de: u64, ate: u64| {
+        c.get(&url)
+            .header(RANGE, format!("bytes={de}-{ate}"))
+            .timeout(Duration::from_secs(180))
+            .send()
+            .and_then(|r| r.error_for_status())
+    };
+    let total = insistir(|| pedir(0, 0)).ok().and_then(|r| {
+        let v = r.headers().get(CONTENT_RANGE)?.to_str().ok()?;
+        v.rsplit('/').next()?.parse::<u64>().ok()
+    });
+    let Some(total) = total else { return Ok(false) };
+    andou(0, total);
+
+    let f = fs::File::create(destino).map_err(|e| erro_disco(destino, e))?;
+    f.set_len(total).map_err(|e| erro_disco(destino, e))?;
+    let arquivo = Mutex::new(f);
+    let (proximo, lido) = (AtomicU64::new(0), AtomicU64::new(0));
+    let erro: Mutex<Option<String>> = Mutex::new(None);
+    let tentar = |de: u64, ate: u64, dados: &mut Vec<u8>| -> Res<()> {
+        let mut r = insistir(|| pedir(de, ate - 1))?;
+        let mut buf = vec![0; 1 << 16];
+        let fim = dados.len() + (ate - de) as usize;
+        while dados.len() < fim {
+            if parar() {
+                return Err(CANCELADO.into());
+            }
+            match r.read(&mut buf) {
+                Ok(n) if n > 0 => {
+                    dados.extend_from_slice(&buf[..n]);
+                    andou(lido.fetch_add(n as u64, Ordering::Relaxed) + n as u64, total);
+                }
+                _ => return Err("A conexão caiu no meio do download. Tente de novo.".into()),
+            }
+        }
+        Ok(())
+    };
+    let baixar_pedaco = |de: u64| -> Res<()> {
+        let ate = (de + PEDACO).min(total);
+        let mut dados = Vec::with_capacity(PEDACO as usize);
+        for tentativa in 1.. {
+            // Continua de onde o pedaço parou.
+            match tentar(de + dados.len() as u64, ate, &mut dados) {
+                Ok(()) => break,
+                Err(e) if e == CANCELADO || tentativa == 5 => return Err(e),
+                Err(_) => sleep(Duration::from_secs(tentativa)),
+            }
+        }
+        let mut f = arquivo.lock().unwrap();
+        f.seek(SeekFrom::Start(de))
+            .and_then(|_| f.write_all(&dados))
+            .map_err(|e| erro_disco(destino, e))
+    };
+    std::thread::scope(|s| {
+        for _ in 0..CONEXOES {
+            s.spawn(|| loop {
+                let de = proximo.fetch_add(PEDACO, Ordering::Relaxed);
+                if de >= total || erro.lock().unwrap().is_some() {
+                    return;
+                }
+                let r = if parar() { Err(CANCELADO.into()) } else { baixar_pedaco(de) };
+                if let Err(e) = r {
+                    erro.lock().unwrap().get_or_insert(e);
+                    return;
+                }
+            });
+        }
+    });
+    erro.into_inner().unwrap().map_or(Ok(true), Err)
 }
 
 /// Baixa o repositório inteiro em um .zip.

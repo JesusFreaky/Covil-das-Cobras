@@ -13,6 +13,8 @@ O instalador não é assinado. Se o Windows avisar, clique em "Mais informaçõe
 - Só mexe na pasta do mod depois que tudo chegou certo. Cancelar ou cair a internet não estraga nada.
 - Move para uma pasta "sobras" o que não faz parte do mod, porque uma sobra causa desync.
 - Mostra o código do mod, que precisa ser igual para todos no multiplayer. É o mesmo código do `MonitorDesync.exe`.
+- Baixa em várias conexões e mostra a velocidade, quanto já foi e quanto falta.
+- Limpa o cache do jogo e o do mod, sem tocar em saves nem ajustes.
 - Atualiza a si mesmo.
 
 Reconhece mods instalados pelo antigo `AtualizarMod.exe`.
@@ -32,6 +34,10 @@ Edite o `catalogo.json` no `main`. Os apps já instalados leem esse arquivo ao a
 | `novidades` | Changelog em Markdown, com títulos `##` e listas. Opcional. |
 | `pacote_mb` | Tamanho aproximado do download completo. Opcional. |
 | `brasao` | Desenho da capa: `lua`, `coroa` ou `cobra`. |
+
+## Pacotes
+
+O workflow "Pacotes" confere os mods a cada 15 minutos e publica cada versão nova compactada na release `pacotes`. É de lá que vêm as instalações completas. Enquanto o pacote de uma versão não existe, o app usa o `.zip` do GitHub, que é maior. Para não esperar, rode o workflow à mão em Actions. O GitHub desliga o horário automático se o repositório ficar 60 dias parado.
 
 ## Publicar uma versão do app
 

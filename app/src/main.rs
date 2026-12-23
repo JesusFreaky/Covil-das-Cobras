@@ -55,9 +55,7 @@ fn pasta_do_jogo(app: &AppHandle, id_jogo: &str, jogo: &Jogo) -> Option<PathBuf>
 }
 
 fn pasta_mod(app: &AppHandle, m: &Mod, j: &Jogo) -> Res<PathBuf> {
-    pasta_do_jogo(app, &m.jogo, j)
-        .map(|p| p.join("mod"))
-        .ok_or_else(|| format!("Não achei a pasta do {}.", j.nome))
+    pasta_existente(app, m, j).map(|p| p.join("mod"))
 }
 
 fn jogo_aberto(j: &Jogo) -> bool {
@@ -181,7 +179,7 @@ impl Drop for Vez {
 
 fn exigir_jogo_fechado(j: &Jogo) -> Res<()> {
     if jogo_aberto(j) {
-        return Err(format!("Feche o {} antes de mexer no mod.", j.nome));
+        return Err(format!("Feche o {} antes de continuar.", j.nome));
     }
     Ok(())
 }
@@ -292,6 +290,50 @@ async fn abrir_pasta(app: AppHandle, id: String) -> Res<()> {
         .map_err(|e| e.to_string())
 }
 
+#[derive(Serialize)]
+struct Caches {
+    jogo: u64,
+    /// None quando o mod não tem pasta própria e usa o cache do jogo.
+    r#mod: Option<u64>,
+}
+
+fn pasta_existente(app: &AppHandle, m: &Mod, j: &Jogo) -> Res<PathBuf> {
+    pasta_do_jogo(app, &m.jogo, j).ok_or_else(|| format!("Não achei a pasta do {}.", j.nome))
+}
+
+#[tauri::command]
+async fn caches(app: AppHandle, id: String) -> Res<Caches> {
+    ao_fundo(move || {
+        let (m, j) = app.state::<App>().achar(&id)?;
+        let pasta = pasta_existente(&app, &m, &j)?;
+        Ok(Caches {
+            jogo: motor::tamanho_do_cache(&pasta),
+            r#mod: motor::pasta_do_usuario(&m, &pasta).map(|p| motor::tamanho_do_cache(&p)),
+        })
+    })
+    .await
+}
+
+/// `qual` é "jogo" ou "mod".
+#[tauri::command]
+async fn limpar_cache(app: AppHandle, id: String, qual: String) -> Res<()> {
+    ao_fundo(move || {
+        let _vez = Vez::pegar(&app)?;
+        let (m, j) = app.state::<App>().achar(&id)?;
+        exigir_jogo_fechado(&j)?;
+        let pasta = pasta_existente(&app, &m, &j)?;
+        match qual.as_str() {
+            "jogo" => motor::limpar_cache(&pasta),
+            "mod" => match motor::pasta_do_usuario(&m, &pasta) {
+                Some(p) => motor::limpar_cache(&p),
+                None => Err("Esse mod usa o mesmo cache do jogo.".into()),
+            },
+            _ => Err("Cache desconhecido.".into()),
+        }
+    })
+    .await
+}
+
 #[tauri::command]
 async fn jogar(app: AppHandle, id: String) -> Res<()> {
     let (_, j) = app.state::<App>().achar(&id)?;
@@ -334,6 +376,8 @@ fn main() {
             salvar_automatico,
             escolher_pasta,
             abrir_pasta,
+            caches,
+            limpar_cache,
             jogar,
             versao::versao_nova,
             versao::atualizar_app,

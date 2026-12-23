@@ -44,6 +44,13 @@ pub fn juntar(base: &Path, rel: &str) -> PathBuf {
     rel.split('/').fold(base.to_path_buf(), |p, parte| p.join(parte))
 }
 
+/// Tamanho e hash de um arquivo publicado.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Publicado {
+    pub sha: String,
+    pub bytes: u64,
+}
+
 pub fn sha_dados(dados: &[u8]) -> String {
     let mut h = Sha1::new();
     h.update(format!("blob {}\0", dados.len()));

@@ -60,15 +60,17 @@ for (const r of document.querySelectorAll("[name=modo]")) r.onchange = () => mud
 let sumir;
 function avisar(texto) {
   $("recado").textContent = texto;
-  $("recado").hidden = false;
+  $("recado").hidePopover();
+  $("recado").showPopover();
   clearTimeout(sumir);
-  sumir = setTimeout(() => ($("recado").hidden = true), 7000);
+  sumir = setTimeout(() => ($("recado").hidePopover()), 7000);
 }
 
 // O que dizer sobre cada mod
 
 const numero = (n) => n.toLocaleString("pt-BR");
-const mega = (b) => numero(Math.round(b / 1048576));
+const mega = (b, casas = 0) => (b / 1048576).toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
+const tempo = (s) => (s < 60 ? `${Math.max(1, Math.round(s))} s` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`);
 const instalado = (e) => e.situacao?.instalado?.commit;
 
 function descrever(m) {
@@ -91,10 +93,41 @@ function descrever(m) {
     if (!e.erro) return { curto: "Conferindo", titulo: "Procurando a versão publicada", detalhe: "", existe };
     return { curto: "Sem conexão", titulo: "Não deu para conferir", detalhe: e.erro, botao: "Tentar de novo", acao: conferirTudo, existe, ...(existe && jogar) };
   }
-  if (!existe) return { curto: "Não instalado", titulo: "Pronto para instalar", detalhe: m.pacote_mb ? `Baixa cerca de ${m.pacote_mb} MB.` : "", botao: "Instalar", acao: atualizar };
+  if (!existe) return { curto: "Não instalado", titulo: "Pronto para instalar", detalhe: m.pacote_mb ? `Baixa até ${m.pacote_mb} MB.` : "", botao: "Instalar", acao: atualizar };
   if (!tem) return { curto: "Precisa conferir", titulo: "O mod está na pasta, mas não sei a versão", detalhe: "Confiro cada arquivo e baixo só o que estiver diferente.", botao: "Atualizar", acao: atualizar, existe, ...jogar };
   if (tem !== e.publicada) return { curto: "Atualização disponível", titulo: "Tem versão nova", detalhe: "Baixa só o que mudou.", botao: "Atualizar", acao: atualizar, existe, ...jogar };
   return { curto: "Atualizado", titulo: "Você está na última versão", detalhe: `Na primeira vez, marque o mod no launcher do ${jogo.nome}.`, botao: "Jogar", acao: abrirJogo, existe };
+}
+
+/** Velocidade média dos últimos 4 segundos, para o número não ficar pulando. */
+function medir(e, { etapa, feito }) {
+  const agora = performance.now();
+  if (!etapa.startsWith("baixando")) return (e.medidas = null);
+  // Uma nova tentativa recomeça a contagem.
+  if (!e.medidas?.length || feito < e.medidas.at(-1)[1]) e.medidas = [];
+  e.medidas.push([agora, feito]);
+  while (e.medidas.length > 2 && agora - e.medidas[0][0] > 4000) e.medidas.shift();
+}
+
+function velocidade(e) {
+  const m = e.medidas;
+  if (!m || m.length < 2) return 0;
+  const segundos = (m.at(-1)[0] - m[0][0]) / 1000;
+  return segundos > 0.3 ? (m.at(-1)[1] - m[0][1]) / segundos : 0;
+}
+
+function mostrarNumeros(e) {
+  const p = e.progresso;
+  const baixando = !!p?.etapa.startsWith("baixando");
+  $("numeros").hidden = !baixando;
+  if (!baixando) return;
+  const v = velocidade(e);
+  const falta = Math.max(0, p.total - p.feito);
+  const cerca = p.etapa === "baixando_sem_total" ? "~" : "";
+  $("n-veloz").textContent = v ? `${mega(v, 1)} MB/s` : "Medindo";
+  $("n-foi").textContent = `${mega(p.feito, 1)} MB`;
+  $("n-falta").textContent = p.total ? `${cerca}${mega(falta, 1)} MB` : "Não sei";
+  $("n-tempo").textContent = v && p.total ? `${cerca}${tempo(falta / v)}` : "Calculando";
 }
 
 function andamento({ etapa, feito, total }) {
@@ -103,9 +136,9 @@ function andamento({ etapa, feito, total }) {
   const [titulo, detalhe] = {
     inicio: ["Preparando", ""],
     conferindo: ["Conferindo o que você já tem", arquivos],
-    baixando_arquivos: ["Baixando o que mudou", arquivos],
-    baixando_pacote: ["Baixando o mod", feito < total ? `${mega(feito)} de cerca de ${mega(total)} MB` : `${mega(feito)} MB`],
-    separando: ["Conferindo o que chegou", arquivos],
+    baixando: ["Baixando", `${Math.floor(pct)}% de ${mega(total, 1)} MB`],
+    baixando_sem_total: ["Baixando", total ? `Cerca de ${mega(total)} MB` : ""],
+    separando: ["Conferindo o que chegou", total ? arquivos : `${numero(feito)} arquivos`],
     instalando: ["Instalando", arquivos],
   }[etapa];
   return { curto: titulo, titulo, detalhe, pct };
@@ -180,7 +213,8 @@ function desenhar() {
   $("barra").firstElementChild.style.width = `${d.pct ?? 0}%`;
   $("barra").setAttribute("aria-valuenow", Math.round(d.pct ?? 0));
   encherEscamas(e.progresso ? d.pct : null);
-  $("mais").hidden = !d.existe || !!e.progresso;
+  mostrarNumeros(e);
+  $("ferramentas").hidden = !d.existe || !!e.progresso;
   const tem = instalado(e);
   $("versao").hidden = !tem || !!e.progresso;
   $("codigo").textContent = e.situacao?.instalado?.codigo ?? "";
@@ -225,7 +259,6 @@ async function atualizar(_, m = atual) {
   const e = mods[m.id];
   if (alguemAndando()) return;
   const antes = instalado(e);
-  $("mais").open = false;
   e.progresso = { etapa: "inicio", feito: 0, total: 0 };
   desenhar();
   try {
@@ -238,6 +271,7 @@ async function atualizar(_, m = atual) {
     avisar(erro === "cancelado" ? "Cancelado. Seu mod continua como estava." : String(erro));
   }
   e.progresso = null;
+  e.medidas = null;
   e.cancelando = false;
   await lerEstado(m).catch(avisar);
   desenhar();
@@ -262,10 +296,9 @@ async function escolherPasta(jogo) {
 }
 
 $("conferir").onclick = atualizar;
-$("abrir-pasta").onclick = () => { $("mais").open = false; invoke("abrir_pasta", { id: atual.id }).catch(avisar); };
+$("abrir-pasta").onclick = () => invoke("abrir_pasta", { id: atual.id }).catch(avisar);
 $("remover").onclick = () => {
   const m = atual;
-  $("mais").open = false;
   $("t-confirmar").textContent = `Remover ${m.nome}?`;
   $("p-confirmar").textContent = "A pasta do mod será apagada. Seus saves ficam, e dá para instalar de novo quando quiser.";
   $("confirmar").returnValue = "nao";
@@ -281,7 +314,25 @@ $("copiar").onclick = async () => {
   $("copiar").textContent = "Copiado";
   setTimeout(() => ($("copiar").textContent = "Copiar"), 1500);
 };
-document.addEventListener("click", (ev) => { if (!$("mais").contains(ev.target)) $("mais").open = false; });
+
+async function medirCaches() {
+  const c = await invoke("caches", { id: atual.id });
+  const por = (qual, bytes) => {
+    const vazio = !bytes;
+    $(`c-${qual}`).textContent = bytes === null ? "Este mod usa o cache do jogo" : vazio ? "Já está limpo" : `${mega(bytes, 1)} MB`;
+    document.querySelector(`[data-qual=${qual}]`).disabled = vazio;
+  };
+  por("mod", c.mod);
+  por("jogo", c.jogo);
+}
+$("limpar").onclick = () => medirCaches().then(() => $("cache").showModal(), avisar);
+for (const b of document.querySelectorAll("[data-qual]")) {
+  b.onclick = async () => {
+    b.disabled = true;
+    await invoke("limpar_cache", { id: atual.id, qual: b.dataset.qual }).catch(avisar);
+    await medirCaches().catch(avisar);
+  };
+}
 $("abrir-cores").onclick = () => $("cores").showModal();
 $("abrir-ajustes").onclick = () => { mostrarPastas(); $("ajustes").showModal(); };
 $("automatico").onchange = (ev) => {
@@ -335,6 +386,7 @@ montarLista();
 await listen("progresso", ({ payload }) => {
   const e = mods[payload.id];
   if (!e?.progresso) return;
+  medir(e, payload);
   e.progresso = payload;
   desenhar();
 });

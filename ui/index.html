@@ -37,21 +37,27 @@
       <div id="barra" role="progressbar" aria-label="Andamento" hidden><i></i></div>
     </div>
     <button id="secundario" hidden></button>
-    <details id="mais" hidden>
-      <summary aria-label="Mais opções"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></summary>
-      <div>
-        <button id="conferir">Conferir arquivos</button>
-        <button id="abrir-pasta">Abrir a pasta do mod</button>
-        <button id="remover">Remover o mod</button>
-      </div>
-    </details>
   </section>
+
+  <dl id="numeros" hidden>
+    <div><dt>Velocidade</dt><dd id="n-veloz"></dd></div>
+    <div><dt>Já baixou</dt><dd id="n-foi"></dd></div>
+    <div><dt>Falta</dt><dd id="n-falta"></dd></div>
+    <div><dt>Tempo</dt><dd id="n-tempo"></dd></div>
+  </dl>
 
   <section id="versao" hidden>
     <span>Código do mod</span>
     <code id="codigo"></code>
     <button id="copiar">Copiar</button>
     <span class="nota">No multiplayer, todos precisam ter este mesmo código.</span>
+  </section>
+
+  <section id="ferramentas" hidden>
+    <button id="abrir-pasta">Abrir pasta do mod</button>
+    <button id="limpar">Limpar cache</button>
+    <button id="conferir">Conferir arquivos</button>
+    <button id="remover">Remover</button>
   </section>
 
   <section id="novidades" hidden>
@@ -84,13 +90,21 @@
   <form method="dialog"><button class="forte">Pronto</button></form>
 </dialog>
 
+<dialog id="cache" aria-labelledby="t-cache">
+  <h3 id="t-cache">Limpar cache</h3>
+  <p>Pode resolver bandeiras pretas, imagens velhas e travadas ao carregar. O jogo cria tudo de novo, então a próxima abertura demora mais. Saves e ajustes ficam.</p>
+  <div class="item"><b>Cache do mod</b><span id="c-mod"></span><button data-qual="mod">Limpar</button></div>
+  <div class="item"><b>Cache do jogo original</b><span id="c-jogo"></span><button data-qual="jogo">Limpar</button></div>
+  <form method="dialog"><button class="forte">Pronto</button></form>
+</dialog>
+
 <dialog id="confirmar" aria-labelledby="t-confirmar">
   <h3 id="t-confirmar"></h3>
   <p id="p-confirmar"></p>
   <form method="dialog"><button value="nao">Voltar</button><button value="sim" class="forte">Remover</button></form>
 </dialog>
 
-<div id="recado" role="status" hidden></div>
+<div id="recado" role="status" popover="manual"></div>
 
 <svg hidden>
   <symbol id="cobra" viewBox="0 0 64 64"><path fill="currentColor" d="M32 3c13 0 23 8 23 19 0 12-12 15-13 25H22C21 37 9 34 9 22 9 11 19 3 32 3z"/><rect x="14" y="43" width="36" height="8" rx="4" fill="currentColor"/><path fill="currentColor" d="M11.500 53H56c2.500 0 3.500 1.800 2.300 3.600C56.500 59.500 53 61 49 61H11.500a4 4 0 010-8z"/><g fill="none" stroke="var(--furo,#fff)" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="2.200" d="M32 7.500c5.500 0 9 3.500 9 8.500 0 5.500-4.500 11-9 11s-9-5.500-9-11c0-5 3.500-8.500 9-8.500zM25 32h14M26.500 37h11M27.500 42h9"/></g><path fill="var(--furo,#fff)" d="M26 14.500l4.500 2.700c-1.800 1.700-4.300.6-4.500-2.700zM38 14.500l-4.500 2.700c1.800 1.700 4.300.6 4.500-2.700z"/></symbol>
