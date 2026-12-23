@@ -7,7 +7,7 @@ mod github;
 mod instalar;
 
 pub use catalogo::{ler_catalogo, Catalogo, Jogo, Mod};
-pub use disco::{sha_blob, Manifesto, MANIFESTO};
+pub use disco::{codigo_da_pasta, sha_blob, Manifesto, MANIFESTO};
 pub use github::{baixar_com_sha256, cliente, commit_do_ramo, texto_do_repo, texto_url};
 pub use instalar::{
     atualizar, remover, situacao, Andamento, Etapa, Resultado, Situacao, LIMITE_AVULSOS,

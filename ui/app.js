@@ -183,7 +183,7 @@ function desenhar() {
   $("mais").hidden = !d.existe || !!e.progresso;
   const tem = instalado(e);
   $("versao").hidden = !tem || !!e.progresso;
-  $("codigo").textContent = tem?.slice(0, 7) ?? "";
+  $("codigo").textContent = e.situacao?.instalado?.codigo ?? "";
 }
 
 async function carregarNovidades(m) {

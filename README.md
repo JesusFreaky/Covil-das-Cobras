@@ -12,7 +12,7 @@ O instalador não é assinado. Se o Windows avisar, clique em "Mais informaçõe
 - Baixa só o que mudou e confere cada arquivo com o que está publicado no GitHub.
 - Só mexe na pasta do mod depois que tudo chegou certo. Cancelar ou cair a internet não estraga nada.
 - Move para uma pasta "sobras" o que não faz parte do mod, porque uma sobra causa desync.
-- Mostra o código da versão, que precisa ser igual para todos no multiplayer.
+- Mostra o código do mod, que precisa ser igual para todos no multiplayer. É o mesmo código do `MonitorDesync.exe`.
 - Atualiza a si mesmo.
 
 Reconhece mods instalados pelo antigo `AtualizarMod.exe`.

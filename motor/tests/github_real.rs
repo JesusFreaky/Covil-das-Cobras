@@ -33,7 +33,12 @@ fn instala_conserta_e_remove() {
 
     let r = rodar().unwrap();
     assert_eq!(r.arquivos, r.baixados);
-    assert_eq!(situacao(m, base), Situacao::Instalado { commit: r.commit.clone() });
+    let codigo = codigo_da_pasta(&base.join(m.pasta_local())).unwrap();
+    println!("código {codigo}");
+    assert_eq!(
+        situacao(m, base),
+        Situacao::Instalado { commit: r.commit.clone(), codigo: codigo.clone() }
+    );
     assert!(base.join(m.descritor_local()).is_file());
 
     // Um arquivo alterado, um apagado e uma sobra.
@@ -47,8 +52,12 @@ fn instala_conserta_e_remove() {
     assert!(r.pasta_sobras.unwrap().join("common/velho.txt").is_file());
 
     // Vindo de outra versão (o manifesto antigo é ignorado) e sem mudanças.
-    Manifesto { commit: "0".repeat(40), arquivos: Default::default() }.gravar(&alvo).unwrap();
+    Manifesto { commit: "0".repeat(40), ..Default::default() }.gravar(&alvo).unwrap();
     assert_eq!(rodar().unwrap().baixados, 0);
+    // Manifesto do AtualizarMod.exe, sem o código: ele é calculado na hora.
+    let x = Manifesto { codigo: None, ..Manifesto::ler(&alvo).unwrap() };
+    x.gravar(&alvo).unwrap();
+    assert_eq!(situacao(m, base), Situacao::Instalado { commit: x.commit, codigo });
 
     remover(m, base).unwrap();
     assert_eq!(situacao(m, base), Situacao::Ausente);

@@ -15,7 +15,7 @@ use serde::Serialize;
 
 use crate::{
     disco::{
-        apagar_pastas_vazias, caminho_seguro, erro_disco, juntar, listar, mover, sha_blob,
+        apagar_pastas_vazias, caminho_seguro, codigo_da_pasta, erro_disco, juntar, listar, mover, sha_blob,
         sha_dados,
     },
     github, Manifesto, Mod, Res, CANCELADO, MANIFESTO,
@@ -58,7 +58,7 @@ pub enum Situacao {
     Ausente,
     /// A pasta existe, mas não se sabe qual versão está nela.
     Desconhecida,
-    Instalado { commit: String },
+    Instalado { commit: String, codigo: String },
 }
 
 pub fn situacao(m: &Mod, pasta_mod: &Path) -> Situacao {
@@ -67,7 +67,13 @@ pub fn situacao(m: &Mod, pasta_mod: &Path) -> Situacao {
         return Situacao::Ausente;
     }
     match Manifesto::ler(&alvo) {
-        Some(x) if !x.commit.is_empty() => Situacao::Instalado { commit: x.commit },
+        Some(mut x) if !x.commit.is_empty() => {
+            if x.codigo.is_none() {
+                x.codigo = codigo_da_pasta(&alvo).ok();
+                let _ = x.gravar(&alvo);
+            }
+            Situacao::Instalado { commit: x.commit, codigo: x.codigo.unwrap_or_default() }
+        }
         _ => Situacao::Desconhecida,
     }
 }
@@ -342,7 +348,8 @@ fn executar(ctx: &Contexto, pasta_mod: &Path) -> Res<Resultado> {
     let d = pasta_mod.join(ctx.m.descritor_local());
     fs::write(&d, descritor).map_err(|e| erro_disco(&d, e))?;
     let arquivos = certo.len();
-    Manifesto { commit: ctx.commit.clone(), arquivos: certo }.gravar(&ctx.alvo)?;
+    let codigo = Some(codigo_da_pasta(&ctx.alvo)?);
+    Manifesto { commit: ctx.commit.clone(), arquivos: certo, codigo }.gravar(&ctx.alvo)?;
     Ok(Resultado {
         commit: ctx.commit.clone(),
         arquivos,
