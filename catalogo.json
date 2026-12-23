@@ -38,15 +38,15 @@
     },
     {
       "id": "vanilla",
-      "nome": "Vanilla Enhancement",
+      "nome": "Vanilla Enhancement 2.0",
       "resumo": "O CK2 histórico com mais conteúdo, sobre o CleanSlate: construções, tecnologias, tropas e eventos.",
       "jogo": "ck2",
       "brasao": "cobra",
       "disponivel": true,
       "repo": "jesusfreaky/vanilla-enhancement-ck2",
       "ramo": "main",
-      "pasta_no_repo": "mod/Vanilla Enhancement - CleanSlate com Techmod",
-      "descritor": "mod/Vanilla Enhancement - CleanSlate com Techmod.mod",
+      "pasta_no_repo": "mod/Vanilla Enhancement 2.0",
+      "descritor": "mod/Vanilla Enhancement 2.0.mod",
       "novidades": "CHANGELOG.md",
       "pacote_mb": 200
     }
