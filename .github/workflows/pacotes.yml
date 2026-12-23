@@ -1,0 +1,49 @@
+name: Pacotes
+
+# Compacta a versão publicada de cada mod do catálogo, para o Covil baixar mais rápido:
+# fica uns 30% menor que o .zip do GitHub e pode vir em várias conexões ao mesmo tempo.
+# Enquanto o pacote de uma versão não existe, o Covil usa o .zip, então nada para.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["catalogo.json", ".github/workflows/pacotes.yml"]
+
+permissions:
+  contents: write
+
+concurrency: pacotes
+
+jobs:
+  pacotes:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -euo pipefail
+          gh release view pacotes >/dev/null 2>&1 || \
+            gh release create pacotes --prerelease --latest=false --title "Pacotes dos mods" \
+              --notes "O Covil das Cobras baixa daqui. Não precisa abrir nada."
+          prontos=$(gh release view pacotes --json assets --jq '.assets[].name')
+          jq -c '.mods[] | select(.disponivel)' catalogo.json | while read -r m; do
+            campo() { jq -r ".$1" <<<"$m"; }
+            repo="https://github.com/$(campo repo)"
+            commit=$(git ls-remote "$repo" "refs/heads/$(campo ramo)" | cut -f1)
+            nome="$(campo id)-$commit.tar.zst"
+            if [ -z "$commit" ] || grep -qxF "$nome" <<<"$prontos"; then
+              continue
+            fi
+            pasta=$(campo pasta_no_repo)
+            rm -rf /tmp/mod
+            git init -q /tmp/mod
+            git -C /tmp/mod fetch -q --depth 1 "$repo" "$commit"
+            git -C /tmp/mod -c core.autocrlf=false checkout -q FETCH_HEAD
+            tar -C "/tmp/mod/$(dirname "$pasta")" -cf - "$(basename "$pasta")" \
+              | zstd -19 -T0 --long=27 -q -o "$nome"
+            ls -l "$nome"
+            gh release upload pacotes "$nome"
+          done
